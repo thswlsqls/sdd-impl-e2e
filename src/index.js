@@ -17,3 +17,10 @@ export function sum(values, range) {
   if (range === undefined) return total;
   return clamp(total, range.min, range.max);
 }
+
+export function mean(values) {
+  if (values.length === 0) {
+    throw new RangeError("mean of an empty array is undefined");
+  }
+  return sum(values) / values.length;
+}
