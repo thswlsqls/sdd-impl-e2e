@@ -11,3 +11,9 @@ export function clamp(value, min, max) {
   if (value > max) return max;
   return value;
 }
+
+export function sum(values, range) {
+  const total = values.reduce((acc, v) => acc + v, 0);
+  if (range === undefined) return total;
+  return clamp(total, range.min, range.max);
+}
