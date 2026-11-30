@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { add, clamp } from "../src/index.js";
+import { add, clamp, sum } from "../src/index.js";
 
 test("add sums two numbers", () => {
   assert.equal(add(2, 3), 5);
@@ -18,4 +18,13 @@ test("clamp accepts a one-point range", () => {
 
 test("clamp throws RangeError when min > max", () => {
   assert.throws(() => clamp(1, 5, 0), RangeError);
+});
+
+test("sum adds up an array of numbers", () => {
+  assert.equal(sum([1, 2, 3]), 6);
+  assert.equal(sum([]), 0);
+});
+
+test("sum clamps the total into the given range", () => {
+  assert.equal(sum([5, 10], { min: 0, max: 12 }), 12);
 });
