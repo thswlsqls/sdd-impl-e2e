@@ -1,8 +1,6 @@
 // CSV helpers (RFC 4180). No dependencies.
 export function parseCsv(text, { delimiter = ",", header = false, trim = false } = {}) {
-  if (typeof delimiter !== "string" || delimiter.length !== 1 || /["\r\n]/.test(delimiter)) {
-    throw new RangeError("delimiter must be one character other than a quote or line break");
-  }
+  checkDelimiter(delimiter);
   if (text.charCodeAt(0) === 0xfeff) text = text.slice(1);
   const rows = [];
   const startLines = [];
@@ -69,4 +67,36 @@ export function parseCsv(text, { delimiter = ",", header = false, trim = false }
     }
     return Object.fromEntries(names.map((name, k) => [name, r[k]]));
   });
+}
+
+function checkDelimiter(delimiter) {
+  if (typeof delimiter !== "string" || delimiter.length !== 1 || /["\r\n]/.test(delimiter)) {
+    throw new RangeError("delimiter must be one character other than a quote or line break");
+  }
+}
+
+function toText(value) {
+  if (value === null || value === undefined) return "";
+  if (value instanceof Date) return value.toISOString();
+  if (typeof value === "object" || typeof value === "function" || typeof value === "symbol") {
+    throw new TypeError("unsupported CSV value");
+  }
+  return String(value);
+}
+
+export function stringifyCsv(rows, { delimiter = ",", columns, eol = "\n" } = {}) {
+  checkDelimiter(delimiter);
+  const escape = (text, alone) =>
+    text.includes(delimiter) || /["\r\n]/.test(text) || (alone && text === "")
+      ? `"${text.replaceAll('"', '""')}"`
+      : text;
+  const line = (fields) => fields.map((f) => escape(toText(f), fields.length === 1)).join(delimiter);
+  const objects = rows.some((r) => !Array.isArray(r));
+  let names = columns;
+  if (objects && !names) {
+    names = [...new Set(rows.flatMap((r) => (Array.isArray(r) ? [] : Object.keys(r))))];
+  }
+  const lines = objects ? [line(names)] : [];
+  for (const r of rows) lines.push(line(Array.isArray(r) ? r : names.map((n) => r[n])));
+  return lines.join(eol);
 }
