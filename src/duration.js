@@ -128,8 +128,9 @@ export function formatDuration(ms, { units, maxParts, style = "short" } = {}) {
   let abs = Math.abs(ms);
   if (maxParts !== undefined) {
     const first = decompose(abs, allowed).findIndex(([, n]) => n > 0);
-    const last = Math.min(first + maxParts - 1, allowed.length - 1);
-    if (first >= 0) abs = roundDuration(abs, allowed[last][0], "half-up");
+    // Nothing reaches the allowed units (first < 0): round at the smallest one.
+    const last = first < 0 ? allowed.length - 1 : Math.min(first + maxParts - 1, allowed.length - 1);
+    abs = roundDuration(abs, allowed[last][0], "half-up");
   } else {
     abs = roundDuration(abs, smallest[0], "half-up");
   }

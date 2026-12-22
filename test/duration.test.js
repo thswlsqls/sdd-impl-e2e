@@ -78,6 +78,8 @@ test("formatDuration handles negatives, units and maxParts", () => {
   assert.equal(formatDuration(3599999, { units: ["h", "m"], maxParts: 1 }), "1h");
   assert.equal(formatDuration(3599999, { units: ["m"], maxParts: 1 }), "60m");
   assert.equal(formatDuration(5430000, { maxParts: 2 }), "1h 31m");
+  assert.equal(formatDuration(600, { units: ["s"], maxParts: 1 }), "1s");
+  assert.equal(formatDuration(40000, { units: ["m"], maxParts: 1 }), "1m");
   assert.equal(formatDuration(90000000, { units: ["h"] }), "25h");
   assert.throws(() => formatDuration(1, { units: [] }), RangeError);
 });
