@@ -86,3 +86,72 @@ export function compareDurations(a, b) {
   const y = toMs(b);
   return x < y ? -1 : x > y ? 1 : 0;
 }
+
+const NAMES = {
+  w: "week",
+  d: "day",
+  h: "hour",
+  m: "minute",
+  s: "second",
+  ms: "millisecond",
+};
+
+function decompose(ms, units) {
+  let rest = ms;
+  return units.map(([u, m]) => {
+    const n = Math.floor(rest / m);
+    rest -= n * m;
+    return [u, n];
+  });
+}
+
+export function splitDuration(ms) {
+  const abs = Math.abs(ms);
+  const out = {};
+  for (const [u, n] of decompose(abs, UNITS)) out[u] = ms < 0 && n ? -n : n;
+  return out;
+}
+
+export function roundDuration(ms, unit, mode) {
+  const m = MULT[unit];
+  if (m === undefined) throw new RangeError(`unknown unit "${unit}"`);
+  if (mode === "floor") return Math.floor(ms / m) * m;
+  if (mode === "ceil") return Math.ceil(ms / m) * m;
+  if (mode === "half-up") return Math.floor((ms + m / 2) / m) * m;
+  throw new RangeError(`unknown mode "${mode}"`);
+}
+
+export function formatDuration(ms, { units, maxParts, style = "short" } = {}) {
+  const allowed = UNITS.filter(([u]) => !units || units.includes(u));
+  if (allowed.length === 0) throw new RangeError("no usable units");
+  const smallest = allowed[allowed.length - 1];
+  let abs = Math.abs(ms);
+  if (maxParts !== undefined) {
+    const first = decompose(abs, allowed).findIndex(([, n]) => n > 0);
+    // Nothing reaches the allowed units (first < 0): round at the smallest one.
+    const last = first < 0 ? allowed.length - 1 : Math.min(first + maxParts - 1, allowed.length - 1);
+    abs = roundDuration(abs, allowed[last][0], "half-up");
+  } else {
+    abs = roundDuration(abs, smallest[0], "half-up");
+  }
+  const parts = decompose(abs, allowed).filter(([, n]) => n > 0);
+  const sign = ms < 0 && parts.length ? "-" : "";
+  if (style === "iso") return sign + isoText(parts);
+  if (parts.length === 0) {
+    return style === "long" ? `0 ${NAMES[smallest[0]]}s` : `0${smallest[0]}`;
+  }
+  const text = parts.map(([u, n]) =>
+    style === "long" ? `${n} ${NAMES[u]}${n === 1 ? "" : "s"}` : `${n}${u}`,
+  );
+  return sign + text.join(" ");
+}
+
+function isoText(parts) {
+  const n = Object.fromEntries(parts);
+  const seconds = ((n.s ?? 0) * 1000 + (n.ms ?? 0)) / 1000;
+  const date = (n.w ? `${n.w}W` : "") + (n.d ? `${n.d}D` : "");
+  const time =
+    (n.h ? `${n.h}H` : "") + (n.m ? `${n.m}M` : "") + (seconds ? `${seconds}S` : "");
+  if (!date && !time) return "PT0S";
+  return `P${date}${time ? `T${time}` : ""}`;
+}
