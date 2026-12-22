@@ -100,3 +100,61 @@ export function stringifyCsv(rows, { delimiter = ",", columns, eol = "\n" } = {}
   for (const r of rows) lines.push(line(Array.isArray(r) ? r : names.map((n) => r[n])));
   return lines.join(eol);
 }
+
+export function selectColumns(rows, names) {
+  const pick = (r) => {
+    if (Array.isArray(r)) return names.map((n) => r[n]);
+    return Object.fromEntries(names.map((n) => [n, r[n]]));
+  };
+  const first = rows.find((r) => !Array.isArray(r));
+  if (first) {
+    for (const n of names) {
+      if (!rows.some((r) => Object.hasOwn(r, n))) throw new RangeError(`unknown column: ${n}`);
+    }
+  }
+  return rows.map(pick);
+}
+
+export function sortRows(rows, keys) {
+  for (const { type = "string", direction = "asc" } of keys) {
+    if (type !== "string" && type !== "number") throw new RangeError(`unknown sort type: ${type}`);
+    if (direction !== "asc" && direction !== "desc") throw new RangeError(`unknown sort direction: ${direction}`);
+  }
+  const isEmpty = (v, type) =>
+    v === undefined || v === null || v === "" || (type === "number" && Number.isNaN(Number(v)));
+  const indexed = rows.map((row, i) => ({ row, i }));
+  indexed.sort((a, b) => {
+    for (const { column, direction = "asc", type = "string" } of keys) {
+      const x = a.row[column];
+      const y = b.row[column];
+      const xe = isEmpty(x, type);
+      const ye = isEmpty(y, type);
+      if (xe || ye) {
+        if (xe && ye) continue;
+        return xe ? 1 : -1;
+      }
+      const [p, q] = type === "number" ? [Number(x), Number(y)] : [String(x), String(y)];
+      if (p === q) continue;
+      return (p < q ? -1 : 1) * (direction === "desc" ? -1 : 1);
+    }
+    return a.i - b.i;
+  });
+  return indexed.map((e) => e.row);
+}
+
+export function groupRows(rows, column, { sum = [], count = false } = {}) {
+  const groups = new Map();
+  for (const r of rows) {
+    const key = r[column];
+    let g = groups.get(key);
+    if (!g) {
+      g = { [column]: key };
+      for (const s of sum) g[s] = 0;
+      if (count) g.count = 0;
+      groups.set(key, g);
+    }
+    for (const s of sum) g[s] += Number(r[s]) || 0;
+    if (count) g.count++;
+  }
+  return [...groups.values()];
+}
