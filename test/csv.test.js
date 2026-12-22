@@ -34,3 +34,13 @@ test("parseCsv rejects invalid delimiters", () => {
   assert.throws(() => parseCsv("a", { delimiter: '"' }), RangeError);
   assert.throws(() => parseCsv("a", { delimiter: "\n" }), RangeError);
 });
+
+test("parseCsv keeps a final quoted empty field as a row", () => {
+  assert.deepEqual(parseCsv('a\n""'), [["a"], [""]]);
+  assert.deepEqual(parseCsv('a\n""', { header: true }), [{ a: "" }]);
+});
+
+test("parseCsv trim leaves quoted fields untouched", () => {
+  assert.deepEqual(parseCsv('" a "', { trim: true }), [[" a "]]);
+  assert.deepEqual(parseCsv('" a ", b', { trim: true }), [[" a ", "b"]]);
+});

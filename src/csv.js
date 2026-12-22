@@ -8,12 +8,14 @@ export function parseCsv(text, { delimiter = ",", header = false, trim = false }
   const startLines = [];
   let row = [];
   let field = "";
+  let quoted = false;
   let line = 1;
   let rowLine = 1;
   let i = 0;
   const endField = () => {
-    row.push(trim ? field.trim() : field);
+    row.push(trim && !quoted ? field.trim() : field);
     field = "";
+    quoted = false;
   };
   const endRow = () => {
     endField();
@@ -26,6 +28,7 @@ export function parseCsv(text, { delimiter = ",", header = false, trim = false }
     const ch = text[i];
     if (ch === '"' && field === "") {
       const quoteLine = line;
+      quoted = true;
       i++;
       for (;;) {
         if (i >= text.length) throw new SyntaxError(`unterminated quote starting at line ${quoteLine}`);
@@ -57,7 +60,7 @@ export function parseCsv(text, { delimiter = ",", header = false, trim = false }
       i++;
     }
   }
-  if (field !== "" || row.length > 0) endRow();
+  if (field !== "" || quoted || row.length > 0) endRow();
   if (!header) return rows;
   const [names = [], ...body] = rows;
   return body.map((r, n) => {
