@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseCsv, stringifyCsv } from "../src/csv.js";
+import { parseCsv, stringifyCsv, selectColumns, sortRows, groupRows } from "../src/csv.js";
 
 test("parseCsv reads quoted fields and doubled quotes", () => {
   assert.deepEqual(parseCsv('a,b\n1,"x,""y"""'), [["a", "b"], ["1", 'x,"y"']]);
@@ -70,4 +70,34 @@ test("parseCsv reads back what stringifyCsv wrote", () => {
   const rows = [["a,b", 'q"r', "l1\nl2", "c\r\nd"], ["", "x", " y ", ""], [""]];
   assert.deepEqual(parseCsv(stringifyCsv(rows)), rows);
   assert.deepEqual(parseCsv(stringifyCsv(rows, { delimiter: ";", eol: "\r\n" }), { delimiter: ";" }), rows);
+});
+
+test("selectColumns keeps named columns and rejects unknown ones", () => {
+  assert.deepEqual(selectColumns([{ a: "1", b: "2" }, { a: "3", b: "4" }], ["b"]), [{ b: "2" }, { b: "4" }]);
+  assert.deepEqual(selectColumns([["a", "b"], ["1", "2"]], [1]), [["b"], ["2"]]);
+  assert.throws(() => selectColumns([{ a: "1" }], ["z"]), RangeError);
+});
+
+test("sortRows sorts by number descending, empty last, stable", () => {
+  const rows = [{ id: 1, n: "5" }, { id: 2, n: "" }, { id: 3, n: "9" }, { id: 4, n: "5" }, { id: 5 }];
+  const ids = (out) => out.map((r) => r.id);
+  assert.deepEqual(ids(sortRows(rows, [{ column: "n", direction: "desc", type: "number" }])), [3, 1, 4, 2, 5]);
+  assert.deepEqual(ids(sortRows(rows, [{ column: "n", type: "number" }])), [1, 4, 3, 2, 5]);
+  assert.deepEqual(rows.map((r) => r.id), [1, 2, 3, 4, 5]);
+});
+
+test("sortRows compares strings and breaks ties with later keys", () => {
+  const rows = [{ a: "b", n: "2" }, { a: "a", n: "1" }, { a: "b", n: "1" }];
+  const out = sortRows(rows, [{ column: "a" }, { column: "n", type: "number" }]);
+  assert.deepEqual(out, [{ a: "a", n: "1" }, { a: "b", n: "1" }, { a: "b", n: "2" }]);
+  assert.throws(() => sortRows(rows, [{ column: "a", type: "date" }]), RangeError);
+});
+
+test("groupRows sums and counts per group in first-seen order", () => {
+  const rows = [{ k: "a", v: "1" }, { k: "b", v: "2" }, { k: "a", v: "3" }];
+  assert.deepEqual(groupRows(rows, "k", { sum: ["v"], count: true }), [
+    { k: "a", v: 4, count: 2 },
+    { k: "b", v: 2, count: 1 },
+  ]);
+  assert.deepEqual(groupRows(rows, "k"), [{ k: "a" }, { k: "b" }]);
 });
