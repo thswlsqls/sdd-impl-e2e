@@ -93,6 +93,21 @@ test("sortRows compares strings and breaks ties with later keys", () => {
   assert.throws(() => sortRows(rows, [{ column: "a", type: "date" }]), RangeError);
 });
 
+test("sortRows rejects invalid type or direction even for 0 or 1 rows", () => {
+  assert.throws(() => sortRows([{ a: 1 }], [{ column: "a", type: "date" }]), RangeError);
+  assert.throws(() => sortRows([], [{ column: "a", direction: "up" }]), RangeError);
+  const rows = [{ a: "x", b: 1 }, { a: "y", b: 2 }];
+  assert.throws(() => sortRows(rows, [{ column: "a" }, { column: "b", type: "date" }]), RangeError);
+});
+
+test("sortRows puts non-numeric values last for type number regardless of input order", () => {
+  const key = [{ column: "n", type: "number" }];
+  const vals = (rows) => sortRows(rows, key).map((r) => r.n);
+  assert.deepEqual(vals([{ n: "abc" }, { n: "2" }, { n: "1" }]), ["1", "2", "abc"]);
+  assert.deepEqual(vals([{ n: "2" }, { n: "abc" }, { n: "1" }]), ["1", "2", "abc"]);
+  assert.deepEqual(vals([{ n: "2" }, { n: "1" }, { n: "abc" }]), ["1", "2", "abc"]);
+});
+
 test("groupRows sums and counts per group in first-seen order", () => {
   const rows = [{ k: "a", v: "1" }, { k: "b", v: "2" }, { k: "a", v: "3" }];
   assert.deepEqual(groupRows(rows, "k", { sum: ["v"], count: true }), [

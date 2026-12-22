@@ -116,17 +116,22 @@ export function selectColumns(rows, names) {
 }
 
 export function sortRows(rows, keys) {
-  const isEmpty = (v) => v === undefined || v === null || v === "";
+  for (const { type = "string", direction = "asc" } of keys) {
+    if (type !== "string" && type !== "number") throw new RangeError(`unknown sort type: ${type}`);
+    if (direction !== "asc" && direction !== "desc") throw new RangeError(`unknown sort direction: ${direction}`);
+  }
+  const isEmpty = (v, type) =>
+    v === undefined || v === null || v === "" || (type === "number" && Number.isNaN(Number(v)));
   const indexed = rows.map((row, i) => ({ row, i }));
   indexed.sort((a, b) => {
     for (const { column, direction = "asc", type = "string" } of keys) {
-      if (type !== "string" && type !== "number") throw new RangeError(`unknown sort type: ${type}`);
-      if (direction !== "asc" && direction !== "desc") throw new RangeError(`unknown sort direction: ${direction}`);
       const x = a.row[column];
       const y = b.row[column];
-      if (isEmpty(x) || isEmpty(y)) {
-        if (isEmpty(x) && isEmpty(y)) continue;
-        return isEmpty(x) ? 1 : -1;
+      const xe = isEmpty(x, type);
+      const ye = isEmpty(y, type);
+      if (xe || ye) {
+        if (xe && ye) continue;
+        return xe ? 1 : -1;
       }
       const [p, q] = type === "number" ? [Number(x), Number(y)] : [String(x), String(y)];
       if (p === q) continue;
