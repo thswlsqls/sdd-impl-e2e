@@ -1,4 +1,4 @@
-// Text shortening helper. Length is String.prototype.length.
+// Text helpers. Length is String.prototype.length.
 export function truncate(text, max, { ellipsis = "...", words = false } = {}) {
   if (!Number.isInteger(max) || max < 0 || max < ellipsis.length) {
     throw new RangeError(
@@ -14,4 +14,8 @@ export function truncate(text, max, { ellipsis = "...", words = false } = {}) {
     if (space !== -1) return text.slice(0, space).trimEnd() + ellipsis;
   }
   return text.slice(0, limit) + ellipsis;
+}
+
+export function countWords(text) {
+  return text.match(/\S+/g)?.length ?? 0;
 }
